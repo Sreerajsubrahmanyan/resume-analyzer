@@ -4,6 +4,7 @@ from django.shortcuts import redirect, render
 
 from .forms import ResumeUploadForm
 from .services.pdf_extractor import PdfExtractionError, extract_pdf_text
+from .services.skill_extractor import extract_skills
 
 
 def home(request):
@@ -15,12 +16,16 @@ def home(request):
             resume = form.save(commit=False)
             try:
                 resume.extracted_text = extract_pdf_text(resume.file)
+                resume.extracted_skills = extract_skills(resume.extracted_text)
             except PdfExtractionError as error:
                 form.add_error("file", str(error))
             else:
                 resume.save()
                 message = (
-                    "Your resume was uploaded and its text extracted successfully."
+                    (
+                        "Your resume was uploaded, its text extracted, and "
+                        f"{len(resume.extracted_skills)} skills identified."
+                    )
                     if resume.extracted_text
                     else (
                         "Your resume was uploaded, but no readable text was found. "
@@ -33,6 +38,7 @@ def home(request):
                             "message": message,
                             "filename": resume.original_filename,
                             "text_extracted": bool(resume.extracted_text),
+                            "skills": resume.extracted_skills,
                         },
                         status=201,
                     )

@@ -3,11 +3,13 @@ import tempfile
 from pathlib import Path
 
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 
 from .forms import MAX_RESUME_SIZE
 from .models import ResumeUpload
+from .services.analyzer import analyze_resume
 from .services.pdf_extractor import PdfExtractionError, extract_pdf_text
+from .services.skill_extractor import SKILL_ALIASES, extract_skills
 
 
 def build_pdf(page_texts):
@@ -129,6 +131,29 @@ class ResumeUploadTests(TestCase):
         )
         self.assertEqual(extract_pdf_text(resume.file), resume.extracted_text)
 
+    def test_extracts_canonical_skills_from_aliases_without_substring_matches(self):
+        skills = extract_skills(
+            "Python, JS, Django, and Amazon Web Services. "
+            "JavaScript experience; GitHub and NoSQL are mentioned too."
+        )
+
+        self.assertEqual(skills, ["Python", "JavaScript", "Django", "AWS"])
+
+    def test_upload_persists_detected_skills_and_returns_them(self):
+        response = self.post_upload(
+            self.make_upload(
+                content=build_pdf(["Built applications with Python, Django, and AWS."])
+            )
+        )
+
+        self.assertEqual(response.status_code, 201)
+        expected_skills = ["Python", "Django", "AWS"]
+        self.assertEqual(response.json()["skills"], expected_skills)
+        self.assertEqual(
+            ResumeUpload.objects.get().extracted_skills,
+            expected_skills,
+        )
+
     def test_uploads_valid_pdf_with_no_extractable_text(self):
         response = self.post_upload(
             self.make_upload("blank.pdf", content=build_pdf(["", ""]))
@@ -200,6 +225,170 @@ class ResumeUploadTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(
             response,
-            "Your resume was uploaded and its text extracted successfully.",
+            "Your resume was uploaded, its text extracted, and 0 skills identified.",
         )
         self.assertEqual(ResumeUpload.objects.count(), 1)
+
+
+class ResumeAnalyzerTests(SimpleTestCase):
+    def test_highly_similar_resume_and_job_description_score_high(self):
+        result = analyze_resume(
+            (
+                "Python developer with Django and PostgreSQL experience. "
+                "Built scalable web applications, REST APIs, and Docker services."
+            ),
+            (
+                "Seeking a Python developer to build scalable web applications "
+                "and REST APIs with Django, PostgreSQL, and Docker."
+            ),
+        )
+
+        self.assertGreaterEqual(result["similarity_score"], 50)
+        self.assertGreaterEqual(result["overall_score"], 70)
+        self.assertIn("python", result["matched_keywords"])
+
+    def test_unrelated_resume_and_job_description_have_zero_overlap(self):
+        result = analyze_resume(
+            "Classical violinist with orchestral performance and music teaching experience.",
+            "Python backend engineer with Kubernetes, Django, and PostgreSQL experience.",
+        )
+
+        self.assertEqual(result["similarity_score"], 0)
+        self.assertEqual(result["keyword_score"], 0)
+        self.assertEqual(result["matched_keywords"], [])
+        self.assertGreater(result["total_keywords"], 0)
+
+    def test_partial_keyword_overlap_reports_matches_and_missing_terms(self):
+        result = analyze_resume(
+            "Python and Django developer.",
+            "Python Django AWS Kubernetes",
+        )
+
+        self.assertEqual(result["matched_keywords"], ["django", "python"])
+        self.assertEqual(result["missing_keywords"], ["aws", "kubernetes"])
+        self.assertEqual(result["matched_count"], 2)
+        self.assertEqual(result["total_keywords"], 4)
+        self.assertEqual(result["keyword_score"], 50)
+
+    def test_matches_dynamic_terms_not_present_in_skill_aliases(self):
+        result = analyze_resume(
+            "Developed background jobs using Celery and RabbitMQ.",
+            "Build background jobs using Celery and RabbitMQ.",
+        )
+
+        self.assertNotIn("Celery", SKILL_ALIASES)
+        self.assertNotIn("RabbitMQ", SKILL_ALIASES)
+        self.assertEqual(result["matched_keywords"], ["celery", "rabbitmq"])
+        self.assertEqual(result["missing_keywords"], [])
+        self.assertEqual(
+            result["detected_job_terms"],
+            ["celery", "rabbitmq"],
+        )
+
+    def test_generic_job_description_words_are_not_returned_as_terms(self):
+        result = analyze_resume(
+            "Celery and RabbitMQ",
+            (
+                "The successful candidate should have strong experience in Celery "
+                "and RabbitMQ. Responsibilities include role requirements."
+            ),
+        )
+
+        for generic_term in (
+            "candidate",
+            "experience",
+            "responsibilities",
+            "role",
+            "requirements",
+            "successful",
+            "strong",
+        ):
+            with self.subTest(term=generic_term):
+                self.assertNotIn(generic_term, result["detected_job_terms"])
+        self.assertEqual(
+            result["detected_job_terms"],
+            ["celery", "rabbitmq"],
+        )
+
+    def test_dynamic_terms_preserve_common_technical_punctuation(self):
+        technologies = ("C++", "C#", ".NET", "CI/CD", "Node.js")
+        resume_text = f"Used {', '.join(technologies)} in production."
+        job_description = f"Experience with {', '.join(technologies)}."
+
+        result = analyze_resume(resume_text, job_description)
+
+        self.assertEqual(
+            set(result["matched_keywords"]),
+            {".net", "c++", "c#", "ci/cd", "node.js"},
+        )
+        self.assertEqual(result["missing_keywords"], [])
+
+    def test_empty_resume_returns_zero_scores_and_missing_keywords(self):
+        result = analyze_resume("", "Python developer with Django experience")
+
+        self.assertEqual(result["overall_score"], 0)
+        self.assertEqual(result["similarity_score"], 0)
+        self.assertEqual(result["keyword_score"], 0)
+        self.assertEqual(result["matched_keywords"], [])
+        self.assertGreater(result["total_keywords"], 0)
+        self.assertEqual(result["matched_count"], 0)
+
+    def test_empty_job_description_returns_zero_scores(self):
+        result = analyze_resume("Python developer with Django experience", "")
+
+        self.assertEqual(result["overall_score"], 0)
+        self.assertEqual(result["similarity_score"], 0)
+        self.assertEqual(result["keyword_score"], 0)
+        self.assertEqual(result["missing_keywords"], [])
+        self.assertEqual(result["total_keywords"], 0)
+
+    def test_stop_words_punctuation_and_very_short_text_are_safe(self):
+        for resume_text, job_description in (
+            ("the and if or", "to of for with"),
+            ("!!! ??? ...", ":: ; ."),
+            ("a I", "an to"),
+        ):
+            with self.subTest(resume_text=resume_text):
+                result = analyze_resume(resume_text, job_description)
+
+                self.assertEqual(result["overall_score"], 0)
+                self.assertEqual(result["similarity_score"], 0)
+                self.assertEqual(result["keyword_score"], 0)
+                self.assertEqual(result["total_keywords"], 0)
+
+    def test_analyzer_returns_expected_structured_data_with_bounded_scores(self):
+        expected_keys = {
+            "overall_score",
+            "similarity_score",
+            "keyword_score",
+            "matched_keywords",
+            "missing_keywords",
+            "detected_job_terms",
+            "total_keywords",
+            "matched_count",
+        }
+        inputs = (
+            (
+                "Python developer with Django experience.",
+                "Python backend developer with Django and AWS.",
+            ),
+            ("", "Python backend developer"),
+            ("Python backend developer", ""),
+            ("the and !!!", "to or ???"),
+        )
+
+        for resume_text, job_description in inputs:
+            with self.subTest(
+                resume_text=resume_text,
+                job_description=job_description,
+            ):
+                result = analyze_resume(resume_text, job_description)
+                self.assertEqual(set(result), expected_keys)
+
+                for score_name in (
+                    "overall_score",
+                    "similarity_score",
+                    "keyword_score",
+                ):
+                    self.assertGreaterEqual(result[score_name], 0)
+                    self.assertLessEqual(result[score_name], 100)

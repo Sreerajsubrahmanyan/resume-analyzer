@@ -9,6 +9,8 @@ const fileSize = document.querySelector("#file-size");
 const removeFileButton = document.querySelector("#remove-file");
 const uploadFeedback = document.querySelector("#upload-feedback");
 const formFeedback = document.querySelector("#form-feedback");
+const skillResults = document.querySelector("#skill-results");
+const skillList = document.querySelector("#skill-list");
 const submitButton = form.querySelector('button[type="submit"]');
 const buttonLabel = submitButton.querySelector(".button-label");
 
@@ -44,6 +46,8 @@ function clearSelectedFile() {
     uploadAgain.hidden = true;
     dropZone.classList.remove("is-selected", "is-uploaded");
     clearUploadError();
+    skillResults.hidden = true;
+    skillList.textContent = "";
 }
 
 async function hasPdfSignature(file) {
@@ -67,6 +71,8 @@ async function displayFile(file) {
     dropZone.classList.remove("is-selected", "is-uploaded");
     formFeedback.textContent = "";
     delete formFeedback.dataset.state;
+    skillResults.hidden = true;
+    skillList.textContent = "";
     clearUploadError();
 
     if (!/\.pdf$/i.test(file.name)) {
@@ -174,6 +180,9 @@ form.addEventListener("submit", async (event) => {
 
         formFeedback.dataset.state = result.text_extracted ? "success" : "warning";
         formFeedback.textContent = result.message;
+        const skills = Array.isArray(result.skills) ? result.skills : [];
+        skillList.textContent = skills.join(", ");
+        skillResults.hidden = skills.length === 0;
         dropZone.classList.add("is-uploaded");
     } catch {
         formFeedback.dataset.state = "error";

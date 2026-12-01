@@ -682,6 +682,26 @@ textarea:focus {
     color: var(--muted);
 }
 
+.skill-results {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px 12px;
+    margin: 10px 0 0;
+    padding-top: 10px;
+    color: var(--ink);
+    border-top: 1px solid var(--line);
+    font-size: 10px;
+    line-height: 1.6;
+}
+
+.skill-results-label {
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+}
+
 .analyze-button:disabled {
     cursor: progress;
     opacity: 0.72;

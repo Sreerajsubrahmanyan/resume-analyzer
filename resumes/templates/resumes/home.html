@@ -114,6 +114,10 @@
                     </button>
                 </div>
                 <p class="form-feedback" id="form-feedback" data-state="{% for message in messages %}{{ message.tags }}{% endfor %}" role="status" aria-live="polite">{% for message in messages %}{{ message }}{% endfor %}</p>
+                <p class="skill-results" id="skill-results" hidden>
+                    <span class="skill-results-label">SKILLS FOUND</span>
+                    <span id="skill-list"></span>
+                </p>
             </form>
         </section>
     </main>
