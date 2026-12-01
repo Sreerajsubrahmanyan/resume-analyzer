@@ -172,7 +172,7 @@ form.addEventListener("submit", async (event) => {
             return;
         }
 
-        formFeedback.dataset.state = "success";
+        formFeedback.dataset.state = result.text_extracted ? "success" : "warning";
         formFeedback.textContent = result.message;
         dropZone.classList.add("is-uploaded");
     } catch {

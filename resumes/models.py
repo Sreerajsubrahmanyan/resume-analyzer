@@ -5,6 +5,7 @@ class ResumeUpload(models.Model):
     file = models.FileField(upload_to="resumes/", max_length=255)
     original_filename = models.CharField(max_length=255)
     uploaded_at = models.DateTimeField(auto_now_add=True)
+    extracted_text = models.TextField(blank=True, default="")
 
     def __str__(self):
         return self.original_filename

@@ -674,6 +674,10 @@ textarea:focus {
     color: #426a4d;
 }
 
+.form-feedback[data-state="warning"] {
+    color: #8a6424;
+}
+
 .form-feedback[data-state="uploading"] {
     color: var(--muted);
 }

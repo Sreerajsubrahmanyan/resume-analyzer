@@ -3,6 +3,7 @@ from django.http import JsonResponse
 from django.shortcuts import redirect, render
 
 from .forms import ResumeUploadForm
+from .services.pdf_extractor import PdfExtractionError, extract_pdf_text
 
 
 def home(request):
@@ -11,18 +12,36 @@ def home(request):
         is_ajax = request.headers.get("x-requested-with") == "XMLHttpRequest"
 
         if form.is_valid():
-            resume = form.save()
-            if is_ajax:
-                return JsonResponse(
-                    {
-                        "message": "Your resume was uploaded successfully.",
-                        "filename": resume.original_filename,
-                    },
-                    status=201,
+            resume = form.save(commit=False)
+            try:
+                resume.extracted_text = extract_pdf_text(resume.file)
+            except PdfExtractionError as error:
+                form.add_error("file", str(error))
+            else:
+                resume.save()
+                message = (
+                    "Your resume was uploaded and its text extracted successfully."
+                    if resume.extracted_text
+                    else (
+                        "Your resume was uploaded, but no readable text was found. "
+                        "Scanned PDFs may need OCR."
+                    )
                 )
+                if is_ajax:
+                    return JsonResponse(
+                        {
+                            "message": message,
+                            "filename": resume.original_filename,
+                            "text_extracted": bool(resume.extracted_text),
+                        },
+                        status=201,
+                    )
 
-            messages.success(request, "Your resume was uploaded successfully.")
-            return redirect("resumes:home")
+                if resume.extracted_text:
+                    messages.success(request, message)
+                else:
+                    messages.warning(request, message)
+                return redirect("resumes:home")
 
         if is_ajax:
             return JsonResponse(
