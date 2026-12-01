@@ -4,71 +4,78 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f7f8f6">
-    <meta name="description" content="A thoughtful way to understand how your resume fits the role you want.">
-    <title>Resume Analyzer — Find your next fit</title>
+    <meta name="theme-color" content="#f3f0e8">
+    <meta name="description" content="A thoughtful way to understand how your resume fits the job you want.">
+    <title>Resume Analyzer — Make your resume make its case</title>
     <link rel="stylesheet" href="{% static 'resumes/css/styles.css' %}">
     <script src="{% static 'resumes/js/upload.js' %}" defer></script>
 </head>
 <body>
     <header class="site-header">
         <a class="brand" href="{% url 'resumes:home' %}" aria-label="Resume Analyzer home">
-            <span class="brand-mark" aria-hidden="true">
-                <svg viewBox="0 0 32 32" fill="none">
-                    <path d="M8 4.75h10l6 6v16.5H8V4.75Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
-                    <path d="M18 5v6h6M12 17h8m-8 4h8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-                    <path d="m11.5 12.5 1.25 1.25 2.5-2.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-            </span>
-            <span>Resume <span class="brand-light">Analyzer</span></span>
+            <span class="brand-mark" aria-hidden="true">R<span>/</span>A</span>
+            <span class="brand-name">Resume Analyzer</span>
         </a>
         <div class="header-note">
             <span class="status-dot" aria-hidden="true"></span>
-            A more considered next step
+            A clearer read on your next move
         </div>
     </header>
 
     <main>
-        <section class="intro" aria-labelledby="page-title">
-            <p class="eyebrow"><span class="eyebrow-line"></span> YOUR NEXT CHAPTER, IN FOCUS</p>
-            <h1 id="page-title">Find the story your resume<br class="desktop-break"> should be telling.</h1>
-            <p class="intro-copy">Bring your experience and the role together. Get a clearer sense of where you fit—and what to highlight next.</p>
+        <section class="hero" aria-labelledby="page-title">
+            <div class="hero-copy">
+                <p class="eyebrow"><span class="eyebrow-index">01</span> A CAREER TOOL FOR WHAT'S NEXT</p>
+                <h1 id="page-title">Make your resume<br>make its <span>case.</span></h1>
+                <p class="intro-copy">A good next move starts with seeing your experience from the other side of the table. Bring the role. We’ll help you look closer.</p>
+                <a class="jump-link" href="#compare">Start with your resume <span aria-hidden="true">↓</span></a>
+            </div>
+            <div class="hero-art" aria-hidden="true">
+                <div class="art-caption">THE DETAILS<br>MAKE THE DIFFERENCE</div>
+                <div class="art-sun"></div>
+                <div class="art-sheet">
+                    <div class="sheet-top"><span>CURRICULUM VITAE</span><span>2025 — 26</span></div>
+                    <div class="sheet-title">Your work,<br>in context.</div>
+                    <div class="sheet-rule"></div>
+                    <div class="sheet-row"><i></i><b>EXPERIENCE</b><span>01</span></div>
+                    <div class="sheet-row"><i></i><b>SKILLS</b><span>02</span></div>
+                    <div class="sheet-row"><i></i><b>IMPACT</b><span>03</span></div>
+                    <div class="sheet-note"><span class="note-mark">↗</span> bring the role into focus</div>
+                </div>
+                <span class="art-index">FIG. 01 &nbsp; / &nbsp; YOUR NEXT CHAPTER</span>
+            </div>
         </section>
 
-        <section class="workspace" aria-label="Start a resume analysis">
+        <section class="workspace" id="compare" aria-label="Start a resume analysis">
             <div class="workspace-heading">
                 <div>
-                    <p class="section-kicker">START WITH THE BASICS</p>
-                    <h2>One role. One clearer picture.</h2>
+                    <p class="section-kicker">SET THE SCENE</p>
+                    <h2>One resume. One role. A clearer picture.</h2>
                 </div>
-                <span class="step-count"><span>01</span> / 02</span>
+                <span class="step-count">TWO THINGS TO BRING <b>↘</b></span>
             </div>
 
             <form id="analysis-form" method="post" enctype="multipart/form-data" novalidate>
                 {% csrf_token %}
                 <div class="input-grid">
-                    <section class="input-section" aria-labelledby="resume-label">
+                    <section class="input-section resume-section" aria-labelledby="resume-label">
                         <div class="field-heading">
                             <span class="field-number">01</span>
                             <div>
                                 <h3 id="resume-label">Your resume</h3>
-                                <p>Start with the latest version.</p>
+                                <p>The version you’d send today.</p>
                             </div>
                         </div>
 
                         <label class="upload-zone" id="drop-zone" for="resume-file">
-                            <input class="visually-hidden" id="resume-file" name="resume" type="file" accept=".pdf,application/pdf">
+                            <input class="visually-hidden" id="resume-file" name="file" type="file" accept=".pdf,application/pdf">
                             <span class="upload-empty" id="upload-empty">
-                                <span class="upload-icon" aria-hidden="true">
-                                    <svg viewBox="0 0 24 24" fill="none">
-                                        <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14.5v4A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-                                    </svg>
-                                </span>
+                                <span class="upload-symbol" aria-hidden="true">+</span>
                                 <span class="upload-title">Drop your PDF here</span>
-                                <span class="upload-caption">or <span class="text-link">browse files</span></span>
-                                <span class="upload-limit">PDF only <span aria-hidden="true">·</span> up to 10 MB</span>
+                                <span class="upload-caption">or <span class="text-link">find it on your device</span></span>
+                                <span class="upload-limit">PDF ONLY &nbsp; / &nbsp; UP TO 10 MB</span>
                             </span>
-                            <span class="upload-again" id="upload-again" hidden>Drop a different PDF or <span class="text-link">browse files</span></span>
+                            <span class="upload-again" id="upload-again" hidden>Drop a different PDF or <span class="text-link">choose another</span></span>
                         </label>
 
                         <div class="selected-file" id="selected-file" hidden>
@@ -79,50 +86,41 @@
                             </span>
                             <button class="remove-file" id="remove-file" type="button" aria-label="Remove selected resume">&times;</button>
                         </div>
-                        <p class="field-feedback" id="upload-feedback" role="alert" aria-live="polite"></p>
+                        <p class="field-feedback" id="upload-feedback" role="alert" aria-live="polite">{% if form.file.errors %}{{ form.file.errors.0 }}{% endif %}</p>
                     </section>
 
-                    <section class="input-section" aria-labelledby="description-label">
+                    <section class="input-section description-section" aria-labelledby="description-label">
                         <div class="field-heading">
                             <span class="field-number">02</span>
                             <div>
-                                <h3 id="description-label">The role you want</h3>
-                                <p>A little context goes a long way.</p>
+                                <h3 id="description-label">The role you have in mind</h3>
+                                <p>Paste the listing or just the parts that matter.</p>
                             </div>
                         </div>
                         <label class="visually-hidden" for="job-description">Job description</label>
-                        <textarea id="job-description" name="job_description" placeholder="Paste the job description here — responsibilities, requirements, or the whole thing." spellcheck="true"></textarea>
+                        <textarea id="job-description" name="job_description" placeholder="What are they looking for? Paste the job description here." spellcheck="true"></textarea>
                         <div class="textarea-footer">
-                            <span>Include the skills and experience they’re looking for.</span>
+                            <span>Responsibilities, skills, experience — whatever you have.</span>
                             <span class="character-count" id="character-count">0 characters</span>
                         </div>
                     </section>
                 </div>
 
                 <div class="form-footer">
-                    <p class="privacy-note">
-                        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                            <path d="M4.25 7V5a3.75 3.75 0 0 1 7.5 0v2m-8.25 0h9.75v7.25h-9.75V7Z" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
-                        Your resume stays yours. Nothing is stored in this preview.
-                    </p>
+                    <p class="privacy-note"><span aria-hidden="true">↗</span> Your resume is stored on this application server.</p>
                     <button class="analyze-button" type="submit">
-                        <span>Analyze resume</span>
-                        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                            <path d="M4 10h11m0 0-4.5-4.5M15 10l-4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
+                        <span class="button-label">Upload resume</span>
+                        <span class="button-arrow" aria-hidden="true">→</span>
                     </button>
                 </div>
-                <p class="form-feedback" id="form-feedback" role="status" aria-live="polite">{% if analysis_notice %}{{ analysis_notice }}{% endif %}</p>
+                <p class="form-feedback" id="form-feedback" role="status" aria-live="polite">{% for message in messages %}{{ message }}{% endfor %}</p>
             </form>
         </section>
-
-        <p class="closing-note"><span class="closing-mark" aria-hidden="true">✳</span> A thoughtful first step toward work that fits.</p>
     </main>
 
     <footer class="site-footer">
-        <span>Resume Analyzer</span>
-        <span>Made for the next move.</span>
+        <span>RESUME ANALYZER <span class="footer-divider">/</span> MADE FOR THE NEXT MOVE</span>
+        <span>TAKE YOUR TIME. GET THE DETAILS RIGHT.</span>
     </footer>
 </body>
 </html>
