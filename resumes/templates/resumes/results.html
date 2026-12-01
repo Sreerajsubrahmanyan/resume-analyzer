@@ -1,0 +1,160 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f3f0e8">
+    <meta name="description" content="A clear, thoughtful comparison of your resume and the role you want.">
+    <title>Analysis results — Resume Analyzer</title>
+    <link rel="stylesheet" href="{% static 'resumes/css/styles.css' %}">
+</head>
+<body>
+    <header class="site-header">
+        <a class="brand" href="{% url 'resumes:home' %}" aria-label="Resume Analyzer home">
+            <span class="brand-mark" aria-hidden="true">R<span>/</span>A</span>
+            <span class="brand-name">Resume Analyzer</span>
+        </a>
+        <div class="header-note">
+            <span class="status-dot" aria-hidden="true"></span>
+            A clearer read on your next move
+        </div>
+    </header>
+
+    <main class="results-main">
+        <section class="results-intro" aria-labelledby="results-title">
+            <p class="eyebrow"><span class="eyebrow-index">02</span> YOUR EXPERIENCE, IN CONTEXT</p>
+            <h1 class="results-title" id="results-title">A clearer read<br>on the <span>fit.</span></h1>
+            {% if resume_filename %}
+                <p class="results-file">ANALYSIS FOR <strong>{{ resume_filename }}</strong></p>
+            {% endif %}
+        </section>
+
+        {% if unavailable or empty_state %}
+            <section class="results-empty" aria-labelledby="empty-title" role="status">
+                <p class="section-kicker">A NOTE BEFORE WE CONTINUE</p>
+                <h2 id="empty-title">
+                    {% if unavailable %}This analysis is no longer available.{% else %}{{ empty_title }}{% endif %}
+                </h2>
+                <p>
+                    {% if unavailable %}
+                        Start a new analysis to compare a resume with a job description.
+                    {% else %}
+                        {{ empty_message }}
+                    {% endif %}
+                </p>
+                <a class="result-action" href="{% url 'resumes:home' %}">
+                    Analyze another resume <span aria-hidden="true">→</span>
+                </a>
+            </section>
+        {% else %}
+            <section class="result-score" data-state="{{ score_state }}" aria-labelledby="score-heading">
+                <div class="score-overview">
+                    <div class="score-gauge" role="img" aria-label="Overall compatibility {{ analysis.overall_score|floatformat:0 }} out of 100" style="--score: {{ analysis.overall_score }}%">
+                        <span class="score-gauge-value">{{ analysis.overall_score|floatformat:0 }}<small>/100</small></span>
+                    </div>
+                    <div class="score-copy">
+                        <p class="section-kicker">OVERALL COMPATIBILITY</p>
+                        <h2 id="score-heading">{{ score_label }}</h2>
+                        <p>{{ score_summary }}</p>
+                    </div>
+                </div>
+
+                <dl class="score-breakdown" aria-label="Score breakdown">
+                    <div class="score-breakdown-item score-breakdown-overall">
+                        <dt>Overall Score</dt>
+                        <dd>{{ analysis.overall_score|floatformat:0 }}<span>%</span></dd>
+                    </div>
+                    <div class="score-breakdown-item">
+                        <dt>TF-IDF Similarity</dt>
+                        <dd>{{ analysis.similarity_score|floatformat:0 }}<span>%</span></dd>
+                    </div>
+                    <div class="score-breakdown-item">
+                        <dt>Keyword Match</dt>
+                        <dd>{{ analysis.keyword_score|floatformat:0 }}<span>%</span></dd>
+                    </div>
+                </dl>
+            </section>
+
+            <section class="keyword-summary" aria-label="Keyword summary">
+                <div>
+                    <strong>{{ analysis.total_keywords }}</strong>
+                    <span>keywords identified</span>
+                </div>
+                <div>
+                    <strong>{{ analysis.matched_count }}</strong>
+                    <span>matched in your resume</span>
+                </div>
+                <div>
+                    <strong>{{ missing_count }}</strong>
+                    <span>not yet reflected</span>
+                </div>
+            </section>
+
+            <section class="keyword-results" aria-label="Keyword details">
+                <div class="keyword-group keyword-group-matched">
+                    <div class="keyword-heading">
+                        <div>
+                            <p class="section-kicker">ALREADY IN YOUR STORY</p>
+                            <h2>Matched keywords</h2>
+                        </div>
+                        <span class="keyword-count">{{ analysis.matched_count }}</span>
+                    </div>
+                    {% if analysis.matched_keywords %}
+                        <ul class="keyword-list">
+                            {% for keyword in analysis.matched_keywords %}
+                                <li>{{ keyword }}</li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="keyword-empty">No role terms matched yet. Relevant experience may be described differently in your resume.</p>
+                    {% endif %}
+                </div>
+
+                <div class="keyword-group keyword-group-missing">
+                    <div class="keyword-heading">
+                        <div>
+                            <p class="section-kicker">WORTH A CLOSER LOOK</p>
+                            <h2>Missing keywords</h2>
+                        </div>
+                        <span class="keyword-count">{{ missing_count }}</span>
+                    </div>
+                    {% if analysis.missing_keywords %}
+                        <ul class="keyword-list">
+                            {% for keyword in analysis.missing_keywords %}
+                                <li>{{ keyword }}</li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="keyword-empty">All identified role terms appear in your resume.</p>
+                    {% endif %}
+                </div>
+            </section>
+
+            {% if resume_skills %}
+                <section class="resume-skills" aria-labelledby="resume-skills-title">
+                    <p class="section-kicker">KNOWN SKILLS IN YOUR RESUME</p>
+                    <h2 id="resume-skills-title">Skills we recognized</h2>
+                    <ul class="keyword-list">
+                        {% for skill in resume_skills %}
+                            <li>{{ skill }}</li>
+                        {% endfor %}
+                    </ul>
+                </section>
+            {% endif %}
+
+            <p class="results-note">Use these terms as prompts, not a checklist. Only add details that accurately reflect your experience.</p>
+            <div class="results-footer-action">
+                <a class="result-action" href="{% url 'resumes:home' %}">
+                    Analyze another resume <span aria-hidden="true">→</span>
+                </a>
+            </div>
+        {% endif %}
+    </main>
+
+    <footer class="site-footer">
+        <span>RESUME ANALYZER <span class="footer-divider">/</span> MADE FOR THE NEXT MOVE</span>
+        <span>TAKE YOUR TIME. GET THE DETAILS RIGHT.</span>
+    </footer>
+</body>
+</html>

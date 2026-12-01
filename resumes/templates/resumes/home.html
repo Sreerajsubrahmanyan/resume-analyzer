@@ -98,26 +98,23 @@
                             </div>
                         </div>
                         <label class="visually-hidden" for="job-description">Job description</label>
-                        <textarea id="job-description" name="job_description" placeholder="What are they looking for? Paste the job description here." spellcheck="true"></textarea>
+                        <textarea id="job-description" name="job_description" maxlength="20000" aria-describedby="job-description-feedback" aria-invalid="{% if form.job_description.errors %}true{% else %}false{% endif %}" placeholder="What are they looking for? Paste the job description here." spellcheck="true">{{ form.job_description.value|default_if_none:"" }}</textarea>
                         <div class="textarea-footer">
                             <span>Responsibilities, skills, experience — whatever you have.</span>
                             <span class="character-count" id="character-count">0 characters</span>
                         </div>
+                        <p class="field-feedback" id="job-description-feedback" data-state="{% if form.job_description.errors %}error{% endif %}" role="alert" aria-live="polite">{% if form.job_description.errors %}{{ form.job_description.errors.0 }}{% endif %}</p>
                     </section>
                 </div>
 
                 <div class="form-footer">
                     <p class="privacy-note"><span aria-hidden="true">↗</span> Your resume is stored on this application server.</p>
                     <button class="analyze-button" type="submit">
-                        <span class="button-label">Upload resume</span>
+                        <span class="button-label">Analyze resume</span>
                         <span class="button-arrow" aria-hidden="true">→</span>
                     </button>
                 </div>
                 <p class="form-feedback" id="form-feedback" data-state="{% for message in messages %}{{ message.tags }}{% endfor %}" role="status" aria-live="polite">{% for message in messages %}{{ message }}{% endfor %}</p>
-                <p class="skill-results" id="skill-results" hidden>
-                    <span class="skill-results-label">SKILLS FOUND</span>
-                    <span id="skill-list"></span>
-                </p>
             </form>
         </section>
     </main>

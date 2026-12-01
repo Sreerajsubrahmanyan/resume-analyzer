@@ -1,10 +1,85 @@
+import re
 from typing import TypedDict
 
 from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS, TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
+GENERIC_JOB_WORDS = {
+    "ability",
+    "able",
+    "advantage",
+    "application",
+    "applications",
+    "automated",
+    "bachelor",
+    "bachelors",
+    "building",
+    "collaborate",
+    "collaborating",
+    "collaboration",
+    "collaborative",
+    "computer",
+    "control",
+    "create",
+    "created",
+    "creates",
+    "creating",
+    "degree",
+    "degrees",
+    "development",
+    "developments",
+    "domains",
+    "engineering",
+    "equivalent",
+    "effectively",
+    "field",
+    "fields",
+    "framework",
+    "frameworks",
+    "prior",
+    "practices",
+    "modern",
+    "practical",
+    "practically",
+    "product",
+    "proficiency",
+    "related",
+    "solution",
+    "solutions",
+    "service",
+    "services",
+    "science",
+    "software",
+    "solid",
+    "test",
+    "tested",
+    "testing",
+    "tests",
+    "teams",
+    "technical",
+    "translate",
+    "understand",
+    "understanding",
+    "understands",
+    "version",
+    "web",
+    "working",
+    "user-friendly",
+}
+_TERM_NORMALIZATION_RULES = (
+    (re.compile(r"\bfront[\s-]?end\b"), "frontend"),
+    (re.compile(r"\bback[\s-]?end\b"), "backend"),
+    (re.compile(r"\bserver[\s-]+side\b"), "backend"),
+    (re.compile(r"\brestful\s+apis?\b"), "rest-api"),
+    (re.compile(r"\brest\s+apis?\b"), "rest-api"),
+    (re.compile(r"\bproblem[\s-]+solving\b"), "problem-solving"),
+    (re.compile(r"\bcascading\s+style\s+sheets\b"), "css"),
+    (re.compile(r"\bapis\b"), "api"),
+)
+
 STOP_WORDS = sorted(
     ENGLISH_STOP_WORDS
+    | GENERIC_JOB_WORDS
     | {
         "candidate",
         "background",
@@ -61,8 +136,16 @@ class AnalysisResult(TypedDict):
     matched_count: int
 
 
+def _normalize_term_variations(text: str) -> str:
+    normalized_text = text.casefold()
+    for pattern, replacement in _TERM_NORMALIZATION_RULES:
+        normalized_text = pattern.sub(replacement, normalized_text)
+    return normalized_text
+
+
 def analyze_resume(resume_text: str, job_description: str) -> AnalysisResult:
     vectorizer = TfidfVectorizer(
+        preprocessor=_normalize_term_variations,
         stop_words=STOP_WORDS,
         token_pattern=TOKEN_PATTERN,
     )

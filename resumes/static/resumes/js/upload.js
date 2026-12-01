@@ -9,8 +9,8 @@ const fileSize = document.querySelector("#file-size");
 const removeFileButton = document.querySelector("#remove-file");
 const uploadFeedback = document.querySelector("#upload-feedback");
 const formFeedback = document.querySelector("#form-feedback");
-const skillResults = document.querySelector("#skill-results");
-const skillList = document.querySelector("#skill-list");
+const jobDescription = document.querySelector("#job-description");
+const jobDescriptionFeedback = document.querySelector("#job-description-feedback");
 const submitButton = form.querySelector('button[type="submit"]');
 const buttonLabel = submitButton.querySelector(".button-label");
 
@@ -37,6 +37,18 @@ function clearUploadError() {
     dropZone.classList.remove("is-invalid");
 }
 
+function showJobDescriptionError(message) {
+    jobDescriptionFeedback.textContent = message;
+    jobDescriptionFeedback.dataset.state = "error";
+    jobDescription.setAttribute("aria-invalid", "true");
+}
+
+function clearJobDescriptionError() {
+    jobDescriptionFeedback.textContent = "";
+    delete jobDescriptionFeedback.dataset.state;
+    jobDescription.setAttribute("aria-invalid", "false");
+}
+
 function clearSelectedFile() {
     selectionVersion += 1;
     selectedFile = null;
@@ -46,8 +58,7 @@ function clearSelectedFile() {
     uploadAgain.hidden = true;
     dropZone.classList.remove("is-selected", "is-uploaded");
     clearUploadError();
-    skillResults.hidden = true;
-    skillList.textContent = "";
+    clearJobDescriptionError();
 }
 
 async function hasPdfSignature(file) {
@@ -71,8 +82,7 @@ async function displayFile(file) {
     dropZone.classList.remove("is-selected", "is-uploaded");
     formFeedback.textContent = "";
     delete formFeedback.dataset.state;
-    skillResults.hidden = true;
-    skillList.textContent = "";
+    clearJobDescriptionError();
     clearUploadError();
 
     if (!/\.pdf$/i.test(file.name)) {
@@ -115,6 +125,8 @@ fileInput.addEventListener("change", () => {
     displayFile(fileInput.files[0]);
 });
 
+jobDescription.addEventListener("input", clearJobDescriptionError);
+
 dropZone.addEventListener("dragover", (event) => {
     event.preventDefault();
     dropZone.classList.add("is-dragging");
@@ -153,13 +165,21 @@ form.addEventListener("submit", async (event) => {
         return;
     }
 
+    if (!jobDescription.value.trim()) {
+        showJobDescriptionError(
+            "Add a job description to compare against your resume.",
+        );
+        jobDescription.focus();
+        return;
+    }
+
     submitButton.disabled = true;
     submitButton.setAttribute("aria-busy", "true");
     form.setAttribute("aria-busy", "true");
-    buttonLabel.textContent = "Uploading…";
+    buttonLabel.textContent = "Analyzing…";
     dropZone.classList.add("is-uploading");
     formFeedback.dataset.state = "uploading";
-    formFeedback.textContent = "Uploading your resume…";
+    formFeedback.textContent = "Reading your resume and comparing it with the role…";
 
     try {
         const response = await fetch(form.action || window.location.href, {
@@ -170,20 +190,26 @@ form.addEventListener("submit", async (event) => {
         const result = await response.json();
 
         if (!response.ok) {
-            const message = result.errors?.[0]
-                || "We couldn't upload this resume. Check the file and try again.";
-            showUploadError(message);
-            formFeedback.textContent = "";
-            delete formFeedback.dataset.state;
+            const fileError = result.field_errors?.file?.[0];
+            const descriptionError = result.field_errors?.job_description?.[0];
+            if (fileError) showUploadError(fileError);
+            if (descriptionError) showJobDescriptionError(descriptionError);
+            if (!fileError && !descriptionError) {
+                formFeedback.dataset.state = "error";
+                formFeedback.textContent = result.errors?.[0]
+                    || "We couldn't analyze this submission. Please try again.";
+            } else {
+                formFeedback.textContent = "";
+                delete formFeedback.dataset.state;
+            }
             return;
         }
 
-        formFeedback.dataset.state = result.text_extracted ? "success" : "warning";
-        formFeedback.textContent = result.message;
-        const skills = Array.isArray(result.skills) ? result.skills : [];
-        skillList.textContent = skills.join(", ");
-        skillResults.hidden = skills.length === 0;
-        dropZone.classList.add("is-uploaded");
+        if (typeof result.result_url !== "string") {
+            throw new Error("The analysis result link was missing.");
+        }
+        window.location.assign(result.result_url);
+        return;
     } catch {
         formFeedback.dataset.state = "error";
         formFeedback.textContent = "Upload failed. Check your connection and try again.";
@@ -191,7 +217,7 @@ form.addEventListener("submit", async (event) => {
         submitButton.disabled = false;
         submitButton.removeAttribute("aria-busy");
         form.removeAttribute("aria-busy");
-        buttonLabel.textContent = "Upload resume";
+        buttonLabel.textContent = "Analyze resume";
         dropZone.classList.remove("is-uploading");
     }
 });

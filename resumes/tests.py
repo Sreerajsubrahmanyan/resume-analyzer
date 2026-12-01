@@ -1,9 +1,11 @@
 from io import BytesIO
 import tempfile
 from pathlib import Path
+from uuid import uuid4
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase, TestCase, override_settings
+from django.urls import reverse
 
 from .forms import MAX_RESUME_SIZE
 from .models import ResumeUpload
@@ -89,10 +91,17 @@ class ResumeUploadTests(TestCase):
     ):
         return SimpleUploadedFile(name, content, content_type=content_type)
 
-    def post_upload(self, uploaded_file):
+    def post_upload(
+        self,
+        uploaded_file,
+        job_description="Python Django AWS backend developer",
+    ):
         return self.client.post(
             "/",
-            {"file": uploaded_file},
+            {
+                "file": uploaded_file,
+                "job_description": job_description,
+            },
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
         )
 
@@ -107,7 +116,8 @@ class ResumeUploadTests(TestCase):
         response = self.post_upload(self.make_upload("portfolio.pdf"))
 
         self.assertEqual(response.status_code, 201)
-        self.assertEqual(response.json()["filename"], "portfolio.pdf")
+        result_response = self.client.get(response.json()["result_url"])
+        self.assertContains(result_response, "portfolio.pdf")
 
         resume = ResumeUpload.objects.get()
         self.assertEqual(resume.original_filename, "portfolio.pdf")
@@ -139,7 +149,7 @@ class ResumeUploadTests(TestCase):
 
         self.assertEqual(skills, ["Python", "JavaScript", "Django", "AWS"])
 
-    def test_upload_persists_detected_skills_and_returns_them(self):
+    def test_upload_persists_detected_skills_for_results_page(self):
         response = self.post_upload(
             self.make_upload(
                 content=build_pdf(["Built applications with Python, Django, and AWS."])
@@ -148,11 +158,15 @@ class ResumeUploadTests(TestCase):
 
         self.assertEqual(response.status_code, 201)
         expected_skills = ["Python", "Django", "AWS"]
-        self.assertEqual(response.json()["skills"], expected_skills)
         self.assertEqual(
             ResumeUpload.objects.get().extracted_skills,
             expected_skills,
         )
+        result_response = self.client.get(response.json()["result_url"])
+        self.assertContains(result_response, "Skills we recognized")
+        for skill in expected_skills:
+            with self.subTest(skill=skill):
+                self.assertContains(result_response, skill)
 
     def test_uploads_valid_pdf_with_no_extractable_text(self):
         response = self.post_upload(
@@ -160,8 +174,9 @@ class ResumeUploadTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 201)
-        self.assertFalse(response.json()["text_extracted"])
-        self.assertIn("no readable text", response.json()["message"])
+        result_response = self.client.get(response.json()["result_url"])
+        self.assertContains(result_response, "We couldn&#x27;t read text in this PDF.")
+        self.assertContains(result_response, "image-based")
         self.assertEqual(ResumeUpload.objects.get().extracted_text, "")
 
     def test_empty_file_raises_a_safe_extraction_error(self):
@@ -215,19 +230,86 @@ class ResumeUploadTests(TestCase):
         self.assertIn("10 MB or smaller", response.json()["errors"][0])
         self.assertFalse(ResumeUpload.objects.exists())
 
-    def test_standard_form_upload_redirects_with_success_message(self):
+    def test_standard_form_submission_redirects_to_results_page(self):
         response = self.client.post(
             "/",
-            {"file": self.make_upload()},
+            {
+                "file": self.make_upload(),
+                "job_description": "Python Django AWS backend developer",
+            },
             follow=True,
         )
 
         self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "A clearer read")
+        self.assertContains(response, "Analyze another resume")
+        self.assertEqual(ResumeUpload.objects.count(), 1)
+
+    def test_analysis_results_show_score_and_matched_and_missing_keywords(self):
+        response = self.post_upload(
+            self.make_upload(
+                content=build_pdf(
+                    ["Python and Django developer with AWS experience."]
+                )
+            ),
+            job_description="Python Django AWS Kubernetes",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        result_response = self.client.get(response.json()["result_url"])
+
+        self.assertEqual(result_response.status_code, 200)
+        self.assertContains(result_response, "Overall compatibility")
+        self.assertContains(
+            result_response,
+            result_response.context["score_label"],
+        )
+        self.assertIn(
+            result_response.context["score_state"],
+            {"strong", "moderate", "weak"},
+        )
+        self.assertContains(result_response, "TF-IDF Similarity")
+        self.assertContains(result_response, "Keyword Match")
+        self.assertContains(result_response, "Matched keywords")
+        self.assertContains(result_response, "Missing keywords")
+        self.assertContains(result_response, "python")
+        self.assertContains(result_response, "kubernetes")
+        self.assertContains(result_response, "Analyze another resume")
+        self.assertEqual(
+            result_response.context["analysis"]["matched_keywords"],
+            ["aws", "django", "python"],
+        )
+        self.assertEqual(
+            result_response.context["analysis"]["missing_keywords"],
+            ["kubernetes"],
+        )
+        self.assertEqual(result_response.context["missing_count"], 1)
+
+    def test_analysis_requires_a_job_description(self):
+        response = self.client.post(
+            "/",
+            {"file": self.make_upload(), "job_description": "   "},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn(
+            "Add a job description to compare against your resume.",
+            response.json()["field_errors"]["job_description"],
+        )
+        self.assertFalse(ResumeUpload.objects.exists())
+
+    def test_unavailable_result_shows_recovery_action(self):
+        response = self.client.get(
+            reverse("resumes:results", kwargs={"token": uuid4()})
+        )
+
         self.assertContains(
             response,
-            "Your resume was uploaded, its text extracted, and 0 skills identified.",
+            "This analysis is no longer available.",
+            status_code=404,
         )
-        self.assertEqual(ResumeUpload.objects.count(), 1)
+        self.assertContains(response, "Analyze another resume", status_code=404)
 
 
 class ResumeAnalyzerTests(SimpleTestCase):
@@ -270,6 +352,29 @@ class ResumeAnalyzerTests(SimpleTestCase):
         self.assertEqual(result["total_keywords"], 4)
         self.assertEqual(result["keyword_score"], 50)
 
+    def test_score_orders_full_partial_and_unrelated_resume_matches(self):
+        job_description = (
+            "Python backend engineer with Django, PostgreSQL, AWS, Docker, "
+            "REST APIs, and scalable services."
+        )
+        resume_texts = (
+            (
+                "Python backend engineer with Django, PostgreSQL, AWS, Docker, "
+                "REST APIs, and scalable services."
+            ),
+            "Python developer with Django.",
+            "Classical violinist with orchestral performance and music teaching.",
+        )
+
+        scores = [
+            analyze_resume(resume_text, job_description)["overall_score"]
+            for resume_text in resume_texts
+        ]
+
+        self.assertGreater(scores[0], scores[1])
+        self.assertGreater(scores[1], scores[2])
+        self.assertEqual(scores[2], 0)
+
     def test_matches_dynamic_terms_not_present_in_skill_aliases(self):
         result = analyze_resume(
             "Developed background jobs using Celery and RabbitMQ.",
@@ -287,10 +392,13 @@ class ResumeAnalyzerTests(SimpleTestCase):
 
     def test_generic_job_description_words_are_not_returned_as_terms(self):
         result = analyze_resume(
-            "Celery and RabbitMQ",
+            "Celery fintech",
             (
                 "The successful candidate should have strong experience in Celery "
-                "and RabbitMQ. Responsibilities include role requirements."
+                "and RabbitMQ in fintech. Responsibilities include role requirements. "
+                "Ability, advantage, automated, bachelor, collaborate, create, "
+                "degree, effectively, modern, practical, solutions, testing, "
+                "and understanding."
             ),
         )
 
@@ -302,12 +410,134 @@ class ResumeAnalyzerTests(SimpleTestCase):
             "requirements",
             "successful",
             "strong",
+            "ability",
+            "advantage",
+            "automated",
+            "bachelor",
+            "collaborate",
+            "create",
+            "degree",
+            "effectively",
+            "modern",
+            "practical",
+            "solutions",
+            "testing",
+            "understanding",
         ):
             with self.subTest(term=generic_term):
                 self.assertNotIn(generic_term, result["detected_job_terms"])
         self.assertEqual(
             result["detected_job_terms"],
-            ["celery", "rabbitmq"],
+            ["celery", "fintech", "rabbitmq"],
+        )
+
+    def test_dynamic_terms_keep_unlisted_technical_and_domain_terms(self):
+        terms = [
+            "celery",
+            "elasticsearch",
+            "fintech",
+            "kubernetes",
+            "microservices",
+            "rabbitmq",
+            "rest-api",
+            "sidekiq",
+        ]
+        resume_text = (
+            "Celery, RabbitMQ, Sidekiq, Elasticsearch, fintech, Kubernetes, "
+            "microservices, and REST API."
+        )
+        job_description = (
+            "Experience with Celery, RabbitMQ, Sidekiq, Elasticsearch, fintech, "
+            "Kubernetes, microservices, and RESTful APIs."
+        )
+
+        result = analyze_resume(resume_text, job_description)
+
+        self.assertEqual(result["detected_job_terms"], terms)
+        self.assertEqual(result["matched_keywords"], terms)
+        self.assertEqual(result["missing_keywords"], [])
+
+    def test_common_wording_variations_normalize_to_matching_terms(self):
+        equivalent_phrases = (
+            ("frontend", "front-end", "frontend"),
+            ("backend", "back-end", "backend"),
+            ("back end", "backend", "backend"),
+            ("backend", "server-side", "backend"),
+            ("server side", "backend", "backend"),
+            ("JavaScript", "javascript", "javascript"),
+            ("REST API", "RESTful APIs", "rest-api"),
+            ("CSS", "Cascading Style Sheets", "css"),
+            ("API", "APIs", "api"),
+            ("problem solving", "problem-solving", "problem-solving"),
+        )
+
+        for resume_text, job_description, expected_term in equivalent_phrases:
+            with self.subTest(expected_term=expected_term):
+                result = analyze_resume(resume_text, job_description)
+
+                self.assertEqual(result["matched_keywords"], [expected_term])
+                self.assertEqual(result["missing_keywords"], [])
+
+    def test_github_does_not_automatically_match_git(self):
+        result = analyze_resume(
+            "Contributed to repositories on GitHub.",
+            "Git",
+        )
+
+        self.assertEqual(result["detected_job_terms"], ["git"])
+        self.assertEqual(result["matched_keywords"], [])
+        self.assertEqual(result["missing_keywords"], ["git"])
+
+    def test_framework_category_is_not_reported_as_a_missing_specific_skill(self):
+        result = analyze_resume(
+            "Built web applications with React and Flask.",
+            "Experience building modern frameworks.",
+        )
+
+        self.assertNotIn("framework", result["detected_job_terms"])
+        self.assertNotIn("frameworks", result["detected_job_terms"])
+        self.assertEqual(result["detected_job_terms"], [])
+        self.assertEqual(result["missing_keywords"], [])
+
+    def test_generic_report_terms_are_filtered_but_role_terms_are_kept(self):
+        generic_terms = (
+            "application applications building computer control engineering "
+            "practices product science services software teams technical web "
+            "domains equivalent field prior proficiency related solid translate "
+            "version working user-friendly"
+        )
+        meaningful_terms = (
+            "architecture backend CSS cross-functional database end-to-end "
+            "financial fintech frontend full-stack Git interfaces "
+            "JavaScript responsive scalable secure server-side API APIs"
+        )
+
+        result = analyze_resume("", f"{generic_terms} {meaningful_terms}")
+
+        for generic_term in generic_terms.split():
+            with self.subTest(term=generic_term):
+                self.assertNotIn(generic_term, result["detected_job_terms"])
+        self.assertEqual(
+            result["detected_job_terms"],
+            [
+                "api",
+                "architecture",
+                "backend",
+                "cross-functional",
+                "css",
+                "database",
+                "end-to-end",
+                "financial",
+                "fintech",
+                "frontend",
+                "full-stack",
+                "git",
+                "interfaces",
+                "javascript",
+                "responsive",
+                "scalable",
+                "secure",
+            ],
         )
 
     def test_dynamic_terms_preserve_common_technical_punctuation(self):

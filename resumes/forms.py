@@ -8,6 +8,14 @@ PDF_HEADER_WINDOW = 1024
 
 
 class ResumeUploadForm(forms.ModelForm):
+    job_description = forms.CharField(
+        max_length=20000,
+        error_messages={
+            "required": "Add a job description to compare against your resume.",
+            "max_length": "Keep the job description under 20,000 characters.",
+        },
+    )
+
     class Meta:
         model = ResumeUpload
         fields = ("file",)
