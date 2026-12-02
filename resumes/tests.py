@@ -469,6 +469,16 @@ class ResumeAnalyzerTests(SimpleTestCase):
             ("CSS", "Cascading Style Sheets", "css"),
             ("API", "APIs", "api"),
             ("problem solving", "problem-solving", "problem-solving"),
+            ("Action Cable", "ActionCable", "action-cable"),
+            ("Action Mailer", "ActionMailer", "action-mailer"),
+            ("Active Record", "ActiveRecord", "active-record"),
+            ("Active Support", "ActiveSupport", "active-support"),
+            ("object-oriented programming", "OOP", "object-oriented"),
+            ("rate limiting", "rate-limiting", "rate-limiting"),
+            ("deep learning", "deep-learning", "deep-learning"),
+            ("knowledge graphs", "knowledge-graph", "knowledge-graph"),
+            ("architecture", "architecting", "architecture"),
+            ("design", "designing", "design"),
         )
 
         for resume_text, job_description, expected_term in equivalent_phrases:
@@ -539,6 +549,42 @@ class ResumeAnalyzerTests(SimpleTestCase):
                 "secure",
             ],
         )
+
+    def test_screenshot_style_prose_is_filtered_without_dropping_job_terms(self):
+        result = analyze_resume(
+            "Architecture AWS caching CloudFormation deployment Docker Git "
+            "infrastructure pipelines security versioning",
+            (
+                "Deep knowledge and familiarity with AWS, caching, CloudFormation, "
+                "Docker, deployment, Git, "
+                "infrastructure, pipelines, security, and versioning. "
+                "Architecting, conventions, entire process, nuances, "
+                "particularly, proven strategies, successfully track tools, "
+                "syntax, hands, and limiting are not requirements."
+            ),
+        )
+
+        self.assertEqual(
+            result["detected_job_terms"],
+            [
+                "architecture",
+                "aws",
+                "caching",
+                "cloudformation",
+                "deployment",
+                "docker",
+                "git",
+                "infrastructure",
+                "pipelines",
+                "security",
+                "versioning",
+            ],
+        )
+        self.assertEqual(
+            result["matched_keywords"],
+            result["detected_job_terms"],
+        )
+        self.assertEqual(result["missing_keywords"], [])
 
     def test_dynamic_terms_preserve_common_technical_punctuation(self):
         technologies = ("C++", "C#", ".NET", "CI/CD", "Node.js")
