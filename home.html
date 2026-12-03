@@ -1,0 +1,127 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f3f0e8">
+    <meta name="description" content="A thoughtful way to understand how your resume fits the job you want.">
+    <title>Resume Analyzer — Make your resume make its case</title>
+    <link rel="stylesheet" href="{% static 'resumes/css/styles.css' %}">
+    <script src="{% static 'resumes/js/upload.js' %}" defer></script>
+</head>
+<body>
+    <header class="site-header">
+        <a class="brand" href="{% url 'resumes:home' %}" aria-label="Resume Analyzer home">
+            <span class="brand-mark" aria-hidden="true">R<span>/</span>A</span>
+            <span class="brand-name">Resume Analyzer</span>
+        </a>
+        <div class="header-note">
+            <span class="status-dot" aria-hidden="true"></span>
+            A clearer read on your next move
+        </div>
+    </header>
+
+    <main>
+        <section class="hero" aria-labelledby="page-title">
+            <div class="hero-copy">
+                <p class="eyebrow"><span class="eyebrow-index">01</span> A CAREER TOOL FOR WHAT'S NEXT</p>
+                <h1 id="page-title">Make your resume<br>make its <span>case.</span></h1>
+                <p class="intro-copy">A good next move starts with seeing your experience from the other side of the table. Bring the role. We’ll help you look closer.</p>
+                <a class="jump-link" href="#compare">Start with your resume <span aria-hidden="true">↓</span></a>
+            </div>
+            <div class="hero-art" aria-hidden="true">
+                <div class="art-caption">THE DETAILS<br>MAKE THE DIFFERENCE</div>
+                <div class="art-sun"></div>
+                <div class="art-sheet">
+                    <div class="sheet-top"><span>CURRICULUM VITAE</span><span>2025 — 26</span></div>
+                    <div class="sheet-title">Your work,<br>in context.</div>
+                    <div class="sheet-rule"></div>
+                    <div class="sheet-row"><i></i><b>EXPERIENCE</b><span>01</span></div>
+                    <div class="sheet-row"><i></i><b>SKILLS</b><span>02</span></div>
+                    <div class="sheet-row"><i></i><b>IMPACT</b><span>03</span></div>
+                    <div class="sheet-note"><span class="note-mark">↗</span> bring the role into focus</div>
+                </div>
+                <span class="art-index">FIG. 01 &nbsp; / &nbsp; YOUR NEXT CHAPTER</span>
+            </div>
+        </section>
+
+        <section class="workspace" id="compare" aria-label="Start a resume analysis">
+            <div class="workspace-heading">
+                <div>
+                    <p class="section-kicker">SET THE SCENE</p>
+                    <h2>One resume. One role. A clearer picture.</h2>
+                </div>
+                <span class="step-count">TWO THINGS TO BRING <b>↘</b></span>
+            </div>
+
+            <form id="analysis-form" method="post" enctype="multipart/form-data" novalidate>
+                {% csrf_token %}
+                <div class="input-grid">
+                    <section class="input-section resume-section" aria-labelledby="resume-label">
+                        <div class="field-heading">
+                            <span class="field-number">01</span>
+                            <div>
+                                <h3 id="resume-label">Your resume</h3>
+                                <p>The version you’d send today.</p>
+                            </div>
+                        </div>
+
+                        <label class="upload-zone" id="drop-zone" for="resume-file">
+                            <input class="visually-hidden" id="resume-file" name="file" type="file" accept=".pdf,application/pdf">
+                            <span class="upload-empty" id="upload-empty">
+                                <span class="upload-symbol" aria-hidden="true">+</span>
+                                <span class="upload-title">Drop your PDF here</span>
+                                <span class="upload-caption">or <span class="text-link">find it on your device</span></span>
+                                <span class="upload-limit">PDF ONLY &nbsp; / &nbsp; UP TO 10 MB</span>
+                            </span>
+                            <span class="upload-again" id="upload-again" hidden>Drop a different PDF or <span class="text-link">choose another</span></span>
+                        </label>
+
+                        <div class="selected-file" id="selected-file" hidden>
+                            <span class="file-type" aria-hidden="true">PDF</span>
+                            <span class="file-details">
+                                <span class="file-name" id="file-name"></span>
+                                <span class="file-size" id="file-size"></span>
+                            </span>
+                            <button class="remove-file" id="remove-file" type="button" aria-label="Remove selected resume">&times;</button>
+                        </div>
+                        <p class="field-feedback" id="upload-feedback" role="alert" aria-live="polite">{% if form.file.errors %}{{ form.file.errors.0 }}{% endif %}</p>
+                    </section>
+
+                    <section class="input-section description-section" aria-labelledby="description-label">
+                        <div class="field-heading">
+                            <span class="field-number">02</span>
+                            <div>
+                                <h3 id="description-label">The role you have in mind</h3>
+                                <p>Paste the listing or just the parts that matter.</p>
+                            </div>
+                        </div>
+                        <label class="visually-hidden" for="job-description">Job description</label>
+                        <textarea id="job-description" name="job_description" maxlength="20000" aria-describedby="job-description-feedback" aria-invalid="{% if form.job_description.errors %}true{% else %}false{% endif %}" placeholder="What are they looking for? Paste the job description here." spellcheck="true">{{ form.job_description.value|default_if_none:"" }}</textarea>
+                        <div class="textarea-footer">
+                            <span>Responsibilities, skills, experience — whatever you have.</span>
+                            <span class="character-count" id="character-count">0 characters</span>
+                        </div>
+                        <p class="field-feedback" id="job-description-feedback" data-state="{% if form.job_description.errors %}error{% endif %}" role="alert" aria-live="polite">{% if form.job_description.errors %}{{ form.job_description.errors.0 }}{% endif %}</p>
+                    </section>
+                </div>
+
+                <div class="form-footer">
+                    <p class="privacy-note"><span aria-hidden="true">↗</span> Your PDF and extracted text are stored on this server. Delete them from the results page; uploads are not automatically removed.</p>
+                    <button class="analyze-button" type="submit">
+                        <span class="button-label">Analyze resume</span>
+                        <span class="button-arrow" aria-hidden="true">→</span>
+                    </button>
+                </div>
+                <p class="form-feedback" id="form-feedback" data-state="{% for message in messages %}{{ message.tags }}{% endfor %}" role="status" aria-live="polite">{% for message in messages %}{{ message }}{% endfor %}</p>
+            </form>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <span>RESUME ANALYZER <span class="footer-divider">/</span> MADE FOR THE NEXT MOVE</span>
+        <span>TAKE YOUR TIME. GET THE DETAILS RIGHT.</span>
+    </footer>
+</body>
+</html>
